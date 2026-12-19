@@ -7,7 +7,8 @@ const sessionMiddleware = session({
     resave: false, //avoids unnecessarily saving unchanged sessions
     saveUninitialized: false, // doesnt save empty sessions
     store: MongoStore.create({ // stores session in MongoDB
-        mongoUrl: process.env.MONGO_URI
+        mongoUrl: process.env.MONGO_URI,
+        ttl: 60 * 60 * 24
     }),
     cookie: {
         httpOnly: true, // prevents JS from reading the cookie
