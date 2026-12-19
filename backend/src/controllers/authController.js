@@ -55,7 +55,7 @@ const login = async (req, res) => {
         const user = await User.findOne({email}); //searches the users collection
 
         console.log("Connected database:", User.db.name);
-        console.log("Found user:", user);
+        // console.log("Found user:", user);
 
         if(!user){
             return res.status(401).json({
@@ -74,7 +74,18 @@ const login = async (req, res) => {
             })
         }
 
-        req.session.userId = user._id.toString(); //req.session accesses the current user's sessionand userId stores that user's MongoDB ID inside the session
+        await new Promise((resolve, reject) => {
+            req.session.regenerate((err) => {
+                if(err) return reject(err);
+
+                req.session.userId = user._id.toString();
+
+                req.session.save((err) => {
+                    if(err) return reject(err);
+                    resolve();
+                });
+            });
+        });
 
         res.status(200).json({
             message: 'Login successful',
