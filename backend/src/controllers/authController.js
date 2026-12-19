@@ -1,19 +1,33 @@
 //contains the function that handles that request
 const argon2 = require('argon2');
 const User = require('../models/user');
+const mongoose = require('mongoose');
 
 //New user registration
 const register = async (req, res) => {
     try{
         const {email, password} = req.body;
-
-        if(!email || !password){
+        
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string' ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
                 message: 'Email and password are required'
             });
         }
         
-        const existingUser = await User.findOne({email}); //checks whether the email is already registered 
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (!normalizedEmail) {
+            return res.status(400).json({
+                message: 'Email and password are required'
+            });
+        }
+
+        const existingUser = await User.findOne({email:normalizedEmail}); //checks whether the email is already registered 
 
         if(existingUser){
             return res.status(409).json({
@@ -24,7 +38,7 @@ const register = async (req, res) => {
         const passwordHash = await argon2.hash(password); //creates a secure password hash
 
         const user = await User.create({ //saves the new user in MongoDB
-            email,
+            email: normalizedEmail,
             passwordHash
         });
 
@@ -34,6 +48,12 @@ const register = async (req, res) => {
         });
     }catch(error){
         console.error('Registration error:', error.message);
+
+        if(error.code === 11000){
+            return res.status(409).json({
+                message: 'Email already registered'
+            });
+        }
 
         res.status(500).json({
             message: 'Internal server error'
@@ -46,13 +66,26 @@ const login = async (req, res) => {
     try{
         const {email, password} = req.body;
 
-        if(!email || !password){
+        if (
+            typeof email !== 'string' ||
+            typeof password !== 'string' ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
                 message: 'Email and password are required'
             });
         }
 
-        const user = await User.findOne({email}); //searches the users collection
+        const normalizedEmail = email.trim().toLowerCase();
+
+        if (!normalizedEmail) {
+            return res.status(400).json({
+                message: 'Email and password are required'
+            });
+        }
+
+        const user = await User.findOne({email: normalizedEmail}); //searches the users collection
 
         console.log("Connected database:", User.db.name);
         // console.log("Found user:", user);
@@ -106,6 +139,12 @@ const getCurrentUser = async (req,res) =>{
         if(!req.session.userId){
             return res.status(401).json({
                 message: 'Not authenticated'
+            });
+        }
+
+        if(!mongoose.isValidObjectId(req.session.userId)){
+            return res.status(401).json({
+                message: 'Invalid session'
             });
         }
 
