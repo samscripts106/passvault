@@ -1,13 +1,18 @@
 const Password = require('../models/password');
+const mongoose = require('mongoose');
 
 //Create a new password entry
 const createPassword  = async (req,res) => {
     try{
         const { website, username, password } = req.body; 
 
-        if(!website || !username || !password){
+        if (
+            typeof website !== 'string' || !website.trim() ||
+            typeof username !== 'string' || !username.trim() ||
+            typeof password !== 'string' || !password
+        ) {
             return res.status(400).json({
-                message: 'Website, username & password are required'
+                message: 'Website, username and password are required'
             });
         }
 
@@ -54,11 +59,21 @@ const getPasswords = async (req,res) => {
 const updatePassword = async(req,res) =>{
     try{
         const { id } = req.params;
+        if(!mongoose.isValidObjectId(id)){
+            return res.status(400).json({
+                message: 'Invalid password ID'
+            });
+        }
+
         const { website, username, password } = req.body;
 
-        if (!website || !username || !password){
+        if (
+            typeof website !== 'string' || !website.trim() ||
+            typeof username !== 'string' || !username.trim() ||
+            typeof password !== 'string' || !password
+        ) {
             return res.status(400).json({
-                message: 'Website username and password are required'
+                message: 'Website, username and password are required'
             });
         }
 
@@ -79,7 +94,7 @@ const updatePassword = async(req,res) =>{
         );
 
         if(!updatePassword){
-            return res.status(400).json({
+            return res.status(404).json({
                 message: 'Password not found'
             });
         }
@@ -100,6 +115,11 @@ const updatePassword = async(req,res) =>{
     const deletePassword = async(req,res) => {
         try{
             const {id} = req.params;
+            if(!mongoose.isValidObjectId(id)){
+                return res.status(400).json({
+                    message: 'Invalid password ID'
+                });
+            }
 
             const deletedPassword = await Password.findOneAndDelete({
                 _id: id, //MongoDB ID of the pw we are willing to delete
