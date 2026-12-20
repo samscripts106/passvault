@@ -4,7 +4,7 @@ const cors = require('cors');
 const express = require('express');
 const authRoutes = require('./routes/authRoutes');
 const passwordRoutes = require('./routes/passwordRoutes');
-const sessionMiddleware = require('./config/session');
+const { sessionMiddleware } = require('./config/session');
 
 const app = express(); //creates an express application
 app.use(helmet()) //sets security related HTTP headers

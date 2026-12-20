@@ -24,6 +24,16 @@ const requireAuth = async (req, res, next) => {
             });
         }
 
+        const now = Date.now();
+        const lastActivity = req.session.lastActiveAt
+            ? new Date(req.session.lastActiveAt).getTime()
+            : 0;
+
+        // Update at most once per minute
+        if (now - lastActivity >= 60 * 1000) {
+            req.session.lastActiveAt = new Date(now);
+        }
+
         next();
 
     } catch (error) {

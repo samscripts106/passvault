@@ -140,6 +140,10 @@ const login = async (req, res) => {
 
                 req.session.userId = user._id.toString();
                 req.session.sessionVersion = user.sessionVersion;
+                req.session.userAgent = req.get('user-agent') || 'Unknown';
+                req.session.ipAddress = req.ip;
+                req.session.loginAt = new Date();
+                req.session.lastActiveAt = new Date();
 
                 req.session.save((err) => {
                     if(err) return reject(err);

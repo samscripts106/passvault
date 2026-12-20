@@ -1,21 +1,31 @@
+
 const session = require('express-session');
 const { MongoStore } = require('connect-mongo');
+const { MongoClient } = require('mongodb');
 
-//Session Middleware: 
+const clientPromise = MongoClient.connect(process.env.MONGO_URI);
+
+const sessionStore = MongoStore.create({
+    clientPromise,
+    collectionName: 'sessions',
+    ttl: 60 * 60 * 24
+});
+
 const sessionMiddleware = session({
-    secret: process.env.SESSION_SECRET, // signs the session cookie
-    resave: false, //avoids unnecessarily saving unchanged sessions
-    saveUninitialized: false, // doesnt save empty sessions
-    store: MongoStore.create({ // stores session in MongoDB
-        mongoUrl: process.env.MONGO_URI,
-        ttl: 60 * 60 * 24
-    }),
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    store: sessionStore,
     cookie: {
-        httpOnly: true, // prevents JS from reading the cookie
-        secure: process.env.NODE_ENV === 'production', // sends cookie only over HTTPs in production
-        sameSite: 'lax', // helps protect against CSRF
-        maxAge: 1000*60*60*24 // cookie expires after 24hrs
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 1000 * 60 * 60 * 24
     }
 });
 
-module.exports = sessionMiddleware;
+module.exports = {
+    sessionMiddleware,
+    sessionStore,
+    clientPromise
+};

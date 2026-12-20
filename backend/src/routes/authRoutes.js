@@ -4,6 +4,11 @@ const {register, login, logout, getCurrentUser} = require('../controllers/authCo
 const {authLimiter, recoveryRequestLimiter, recoveryVerifyLimiter} = require('../middleware/rateLimiter');
 const requireAuth = require('../middleware/authMiddleware');
 const router = express.Router(); //creates a separate modular router to group related endpoints 
+const {
+    getActiveSessions,
+    revokeSession,
+    logoutOtherSessions
+} = require('../controllers/sessionController');
 
 const {
     requestRecoveryOTP,
@@ -24,6 +29,10 @@ router.post('/recovery/request', recoveryRequestLimiter, requestRecoveryOTP);
 router.post('/recovery/verify', recoveryVerifyLimiter, verifyRecoveryOTP);
 router.post('/recovery/reset', resetMasterPassword);
 router.post('/recovery/destroy', recoveryVerifyLimiter, destroyVault);
+// Active session management
+router.get('/sessions', requireAuth, getActiveSessions);
+router.delete('/sessions/:sessionRef', requireAuth, revokeSession);
+router.post('/sessions/logout-others', requireAuth, logoutOtherSessions);
 
 module.exports = router;
 
