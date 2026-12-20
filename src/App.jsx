@@ -1,3 +1,4 @@
+
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import './App.css'
 import Navbar from './components/Navbar'
@@ -26,207 +27,261 @@ const RecoveryRoute = ({ loading }) => {
 };
 
 function App() {
-  const [user, setUser] = useState(null) // user stores the currently authenticated user's info
-  const [loading, setLoading] = useState(true) // tells us whether the session is still running
-  const [vaultKey, setVaultKey] = useState(null);
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [vaultKey, setVaultKey] = useState(null);
 
-  const [autoLockTimeout, setAutoLockTimeout] = useState(
-      () => localStorage.getItem('passvaultAutoLock') || '5'
-  );
+    const [autoLockTimeout, setAutoLockTimeout] = useState(
+        () => localStorage.getItem('passvaultAutoLock') || '5'
+    );
 
-  const updateUser = (userData, key) => {
-      setUser(userData);
-      setVaultKey(key);
-  };
+    const updateUser = (userData, key) => {
+        setUser(userData);
+        setVaultKey(key);
+    };
 
-  const handleLogout = async () => {
-      try {
-          await apiRequest('/auth/logout', {
-              method: 'POST'
-          });
+    const handleLogout = async () => {
+        try {
+            await apiRequest('/auth/logout', {
+                method: 'POST'
+            });
+        } catch (error) {
+            console.error('Logout failed:', error.message);
+        } finally {
+            setUser(null);
+            setVaultKey(null);
+        }
+    };
 
-          setUser(null);
-          setVaultKey(null);
-      } catch (error) {
-          console.error('Logout failed:', error.message);
-      } finally {
-          setUser(null);
-          setVaultKey(null);
-      }
-  };
+    useEffect(() => {
+        const checkSession = async () => {
+            try {
+                const userData = await apiRequest('/auth/me');
+                setUser(userData.user);
+            } catch (error) {
+                setUser(null);
+            } finally {
+                setLoading(false);
+            }
+        };
 
+        checkSession();
+    }, []);
 
-  useEffect(() => {
-      const checkSession = async () => {
-          try {
-              const userData = await apiRequest('/auth/me');
-              setUser(userData.user);
-          } catch (error) {
-              setUser(null);
-          } finally {
-              setLoading(false);
-          }
-      };
+    // Save automatic logout preference
+    useEffect(() => {
+        localStorage.setItem('passvaultAutoLock', autoLockTimeout);
+    }, [autoLockTimeout]);
 
-      checkSession();
-  }, []);
+    // Remote session validation
+    useEffect(() => {
+        if (!user) return;
 
-  // Save automatic logout preference
-useEffect(() => {
-    localStorage.setItem('passvaultAutoLock', autoLockTimeout);
-}, [autoLockTimeout]);
+        let checking = false;
 
-// Automatic logout after inactivity
-useEffect(() => {
-      if (!user) return;
+        const validateSession = async () => {
+            if (checking) return;
 
-      let timer;
-      let loggingOut = false;
+            checking = true;
 
-      const logoutForInactivity = async () => {
-          if (loggingOut) return;
+            try {
+                await apiRequest('/auth/me');
+            } catch (error) {
+                if (error.status === 401) {
+                    setUser(null);
+                    setVaultKey(null);
+                } else {
+                    console.error(
+                        'Session validation failed:',
+                        error.message
+                    );
+                }
+            } finally {
+                checking = false;
+            }
+        };
 
-          loggingOut = true;
+        const interval = setInterval(validateSession, 3000);
 
-          try {
-              await apiRequest('/auth/logout', {
-                  method: 'POST'
-              });
-          } catch (error) {
-              console.error('Automatic logout failed:', error.message);
-          } finally {
-              setUser(null);
-              setVaultKey(null);
-          }
-      };
+        const handleVisibilityChange = () => {
+            if (!document.hidden) {
+                validateSession();
+            }
+        };
 
-      const resetTimer = () => {
-          clearTimeout(timer);
+        document.addEventListener(
+            'visibilitychange',
+            handleVisibilityChange
+        );
 
-          if (autoLockTimeout === 'immediately') return;
+        return () => {
+            clearInterval(interval);
 
-          timer = setTimeout(
-              logoutForInactivity,
-              Number(autoLockTimeout) * 60 * 1000
-          );
-      };
+            document.removeEventListener(
+                'visibilitychange',
+                handleVisibilityChange
+            );
+        };
+    }, [user]);
 
-      const handleVisibilityChange = () => {
-          if (
-              autoLockTimeout === 'immediately' &&
-              document.hidden
-          ) {
-              logoutForInactivity();
-          }
-      };
+    // Automatic logout after inactivity
+    useEffect(() => {
+        if (!user) return;
 
-      const events = [
-          'mousemove',
-          'mousedown',
-          'click',
-          'scroll',
-          'keydown',
-          'touchstart'
-      ];
+        let timer;
+        let loggingOut = false;
 
-      events.forEach(event => {
-          window.addEventListener(event, resetTimer);
-      });
+        const logoutForInactivity = async () => {
+            if (loggingOut) return;
 
-      document.addEventListener(
-          'visibilitychange',
-          handleVisibilityChange
-      );
+            loggingOut = true;
 
-      resetTimer();
+            try {
+                await apiRequest('/auth/logout', {
+                    method: 'POST'
+                });
+            } catch (error) {
+                console.error(
+                    'Automatic logout failed:',
+                    error.message
+                );
+            } finally {
+                setUser(null);
+                setVaultKey(null);
+            }
+        };
 
-      return () => {
-          clearTimeout(timer);
+        const resetTimer = () => {
+            clearTimeout(timer);
 
-          events.forEach(event => {
-              window.removeEventListener(event, resetTimer);
-          });
+            if (autoLockTimeout === 'immediately') return;
 
-          document.removeEventListener(
-              'visibilitychange',
-              handleVisibilityChange
-          );
-      };
-  }, [user, autoLockTimeout]);
+            timer = setTimeout(
+                logoutForInactivity,
+                Number(autoLockTimeout) * 60 * 1000
+            );
+        };
 
-  return (
-    <BrowserRouter>
-      <Routes>
+        const handleVisibilityChange = () => {
+            if (
+                autoLockTimeout === 'immediately' &&
+                document.hidden
+            ) {
+                logoutForInactivity();
+            }
+        };
 
-        {/* Default route */}
-        <Route path="/" element={<Navigate to="/vault" replace />} />
+        const events = [
+            'mousemove',
+            'mousedown',
+            'click',
+            'scroll',
+            'keydown',
+            'touchstart'
+        ];
 
-        {/* Main application */}
-        <Route
-          path="/vault"
-          element={
-          <ProtectedRoute user={user} loading={loading}>
-              <>
-                  <Navbar />
-                  <Manager vaultKey={vaultKey} />
-              </>
-          </ProtectedRoute>
-          } 
-        />
+        events.forEach(event => {
+            window.addEventListener(event, resetTimer);
+        });
 
-        {/* Settings page */}
-        <Route
-          path="/settings"
-          element={
-          <ProtectedRoute user={user} loading={loading}>
-              <>
-                  <Navbar />
-                  <Settings
-                      autoLockTimeout={autoLockTimeout}
-                      setAutoLockTimeout={setAutoLockTimeout}
-                  />
-              </>
-          </ProtectedRoute>
-          }
-        />
+        document.addEventListener(
+            'visibilitychange',
+            handleVisibilityChange
+        );
 
-        {/* Profile page */}
-        <Route
-          path="/profile"
-          element={
-          <ProtectedRoute user={user} loading={loading}>
-              <>
-                  <Navbar />
-                  <Profile user={user} onLogout={handleLogout} />
-              </>
-          </ProtectedRoute>
-          }
-        />
+        resetTimer();
 
-        {/* Authentication pages */}
-        <Route
-          path="/login"
-          element={
-            <GuestRoute user={user} loading={loading}>
-              <Login onLogin={updateUser} />
-            </GuestRoute>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <GuestRoute user={user} loading={loading}>
-              <Register />
-            </GuestRoute>
-          }
-        />
-        <Route
-            path="/forgot-password"
-            element={<RecoveryRoute loading={loading} />}
-        />
-      </Routes>
-    </BrowserRouter>
-  )
+        return () => {
+            clearTimeout(timer);
+
+            events.forEach(event => {
+                window.removeEventListener(event, resetTimer);
+            });
+
+            document.removeEventListener(
+                'visibilitychange',
+                handleVisibilityChange
+            );
+        };
+    }, [user, autoLockTimeout]);
+
+    return (
+        <BrowserRouter>
+            <Routes>
+
+                <Route
+                    path="/"
+                    element={<Navigate to="/vault" replace />}
+                />
+
+                <Route
+                    path="/vault"
+                    element={
+                        <ProtectedRoute user={user} loading={loading}>
+                            <>
+                                <Navbar />
+                                <Manager vaultKey={vaultKey} />
+                            </>
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/settings"
+                    element={
+                        <ProtectedRoute user={user} loading={loading}>
+                            <>
+                                <Navbar />
+                                <Settings
+                                    autoLockTimeout={autoLockTimeout}
+                                    setAutoLockTimeout={setAutoLockTimeout}
+                                />
+                            </>
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/profile"
+                    element={
+                        <ProtectedRoute user={user} loading={loading}>
+                            <>
+                                <Navbar />
+                                <Profile
+                                    user={user}
+                                    onLogout={handleLogout}
+                                />
+                            </>
+                        </ProtectedRoute>
+                    }
+                />
+
+                <Route
+                    path="/login"
+                    element={
+                        <GuestRoute user={user} loading={loading}>
+                            <Login onLogin={updateUser} />
+                        </GuestRoute>
+                    }
+                />
+
+                <Route
+                    path="/register"
+                    element={
+                        <GuestRoute user={user} loading={loading}>
+                            <Register />
+                        </GuestRoute>
+                    }
+                />
+
+                <Route
+                    path="/forgot-password"
+                    element={<RecoveryRoute loading={loading} />}
+                />
+
+            </Routes>
+        </BrowserRouter>
+    );
 }
 
-export default App
+export default App;

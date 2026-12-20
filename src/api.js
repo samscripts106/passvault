@@ -27,8 +27,13 @@ const apiRequest = async (endpoint, options = {}) => {
         data = text
     }
 
-    if(!response.ok){ // detects HTTP errors 
-        throw new Error(data?.message || `Request failed: ${response.status}`)
+    if (!response.ok) {
+        const error = new Error(
+            data?.message || `Request failed: ${response.status}`
+        );
+
+        error.status = response.status;
+        throw error;
     }
 
     return data // gives the response back to the component 
