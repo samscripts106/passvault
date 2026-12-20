@@ -100,7 +100,7 @@ const verifyRecoveryOTP = async (req, res) => {
                 message: 'Invalid or expired OTP'
             });
         }
-        
+
         const user = await User.findOne({ email: normalizedEmail });
 
         if (!user) {
@@ -189,7 +189,7 @@ const resetMasterPassword = async (req, res) => {
 
         const normalizedEmail = email.trim().toLowerCase();
 
-        const recovery = await Recovery.findOne({
+        const recovery = await Recovery.findOneAndDelete({
             email: normalizedEmail,
             recoveryTokenHash: hashToken(recoveryToken),
             recoveryTokenExpiresAt: { $gt: new Date() }
@@ -200,9 +200,6 @@ const resetMasterPassword = async (req, res) => {
                 message: 'Invalid or expired recovery authorization'
             });
         }
-
-        // Consume the recovery authorization before updating the account
-        await Recovery.deleteOne({ _id: recovery._id });
 
         const passwordHash = await argon2.hash(newPassword);
 
