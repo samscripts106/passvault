@@ -1,8 +1,8 @@
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    limit: 10, // maximum 10 requests per window
+    limit: 25, // maximum 10 requests per window
     message: {
         message: 'Too many attempts. Please try again later.'
     },

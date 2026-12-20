@@ -5,9 +5,15 @@ const mongoose = require('mongoose');
 
 //New user registration
 const register = async (req, res) => {
-    try{
-        const {email, password} = req.body;
-        
+    try {
+        const {
+            email,
+            password,
+            vaultKeySalt,
+            wrappedVaultKey,
+            recoveryWrappedVaultKey
+        } = req.body;
+
         if (
             typeof email !== 'string' ||
             typeof password !== 'string' ||
@@ -18,38 +24,59 @@ const register = async (req, res) => {
                 message: 'Email and password are required'
             });
         }
-        
-        const normalizedEmail = email.trim().toLowerCase();
 
-        if (!normalizedEmail) {
+        const isValidBytes = (value, length) =>
+            Array.isArray(value) &&
+            value.length === length &&
+            value.every(byte =>
+                Number.isInteger(byte) && byte >= 0 && byte <= 255
+            );
+
+        if (
+            !isValidBytes(vaultKeySalt, 16) ||
+            !wrappedVaultKey ||
+            !isValidBytes(wrappedVaultKey.wrappedKey, 48) ||
+            !isValidBytes(wrappedVaultKey.iv, 12) ||
+            !recoveryWrappedVaultKey ||
+            !isValidBytes(recoveryWrappedVaultKey.wrappedKey, 48) ||
+            !isValidBytes(recoveryWrappedVaultKey.iv, 12)
+        ) {
             return res.status(400).json({
-                message: 'Email and password are required'
+                message: 'Invalid encryption information'
             });
         }
 
-        const existingUser = await User.findOne({email:normalizedEmail}); //checks whether the email is already registered 
+        const normalizedEmail = email.trim().toLowerCase();
 
-        if(existingUser){
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
             return res.status(409).json({
                 message: 'Email already registered'
             });
         }
 
-        const passwordHash = await argon2.hash(password); //creates a secure password hash
+        const passwordHash = await argon2.hash(password);
 
-        const user = await User.create({ //saves the new user in MongoDB
+        const user = await User.create({
             email: normalizedEmail,
-            passwordHash
+            passwordHash,
+            vaultKeySalt,
+            wrappedVaultKey,
+            recoveryWrappedVaultKey
         });
 
-        res.status(201).json({ 
+        res.status(201).json({
             message: 'Registration successful',
             userId: user._id
         });
-    }catch(error){
+
+    } catch (error) {
         console.error('Registration error:', error.message);
 
-        if(error.code === 11000){
+        if (error.code === 11000) {
             return res.status(409).json({
                 message: 'Email already registered'
             });

@@ -16,44 +16,29 @@ import GuestRoute from './components/GuestRoute'
 function App() {
   const [user, setUser] = useState(null) // user stores the currently authenticated user's info
   const [loading, setLoading] = useState(true) // tells us whether the session is still running
+  const [vaultKey, setVaultKey] = useState(null);
 
-  const updateUser = async () => {
-    try {
-      const data = await apiRequest('/auth/me')
-      setUser(data.user)
-    } catch (error) {
-      setUser(null)
-    }
-  }
-
-  const handleLogout = async() => {
-    try{
-      await apiRequest('/auth/logout', {
-        method: 'POST'
-      });
-
-      setUser(null);
-    } catch (error) {
-      console.error('Logout failed:', error.message);
-    }
+  const updateUser = (userData, key) => {
+      setUser(userData);
+      setVaultKey(key);
   };
 
-  useEffect(() => { //checks the session when the app mounts 
-    const checkSession = async () => {
+  const handleLogout = async () => {
       try {
-        const data = await apiRequest('/auth/me') // asks who i s currently logged in 
-        console.log('Current user:', data)
-        setUser(data.user) // stores the returned user info
-      } catch (error) {
-        console.log('No active session:', error.message)
-        setUser(null)
-      } finally { // runs when the req succeeds or fails
-        setLoading(false)
-      }
-    }
+          await apiRequest('/auth/logout', {
+              method: 'POST'
+          });
 
-    checkSession()
-  }, [])
+          setUser(null);
+          setVaultKey(null);
+      } catch (error) {
+          console.error('Logout failed:', error.message);
+      }
+  };
+
+  useEffect(() => {
+      setLoading(false);
+  }, []);
 
   return (
     <BrowserRouter>
@@ -69,7 +54,7 @@ function App() {
           <ProtectedRoute user={user} loading={loading}>
               <>
                   <Navbar />
-                  <Manager />
+                  <Manager vaultKey={vaultKey} />
               </>
           </ProtectedRoute>
           } 

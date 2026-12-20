@@ -3,8 +3,9 @@ import { useEffect } from 'react'
 import PasswordForm from './PasswordForm'
 import PasswordCard from './PasswordCard'
 import apiRequest from '../api'
+import { encryptData, decryptData } from '../utils/encryption'
 
-const Manager = () => {
+const Manager = ({vaultKey}) => {
     const [showPassword, setShowPassword] = useState(false)
     const [website, setWebsite] = useState("")
     const [username, setUsername] = useState("")
@@ -24,27 +25,49 @@ const Manager = () => {
 
     // useEffect runs when the Manager mounts
     useEffect(() => {
+        if (!vaultKey) {
+            setPasswords([]);
+            setLoading(false);
+            return;
+        }
+
         const fetchPasswords = async () => {
-            try{
-                const data = await apiRequest('/passwords'); // sends a GET req to the backend
+            try {
+                setLoading(true);
+                setFetchError("");
 
-                const formattedPasswords = data.passwords.map(item => ({ //data.passwords contains the returned array
-                    ...item,
-                    id: item._id // we map our mongoDB's _id to our frontend's id
-                }));
+                const data = await apiRequest('/passwords');
 
-                setPasswords(formattedPasswords); // updates React state triggering a re-render
+                const formattedPasswords = await Promise.all(
+                    data.passwords.map(async (item) => {
+                        const decryptedData = await decryptData(
+                            item.encryptedData,
+                            vaultKey
+                        );
+
+                        return {
+                            ...decryptedData,
+                            id: item._id
+                        };
+                    })
+                );
+
+                setPasswords(formattedPasswords);
+
             } catch (error) {
                 console.error('Failed to fetch passwords:', error.message);
+                setFetchError(
+                    error.message || 'Failed to load passwords. Please try again.'
+                );
 
-                setFetchError(error.message || 'Failed to load passwords. Please try again.'); 
             } finally {
                 setLoading(false);
             }
         };
 
-        fetchPasswords();
-    }, [])
+        fetchPasswords(); // This was missing!
+
+    }, [vaultKey]);
 
     useEffect(() => {
         if (!feedback.message) return;
@@ -57,6 +80,8 @@ const Manager = () => {
     }, [feedback]);
 
     const savePassword = async () => {
+        if (!vaultKey) return;
+        
         setFeedback({message: "", type: ""});
         
         if (saving) return; // prevents repeated submissions
@@ -72,15 +97,17 @@ const Manager = () => {
         setSaving(true); // runs only after validation POST or PUT is in progress
 
         try {
-            if(editId === null){
-                // Add a new password 
+            // Encrypt all three fields together
+            const encryptedData = await encryptData(
+                { website, username, password },
+                vaultKey
+            );
+
+            if (editId === null) {
+                // Add a new password
                 const data = await apiRequest('/passwords', {
-                method: 'POST',
-                body: JSON.stringify({
-                    website,
-                    username,
-                    password
-                })
+                    method: 'POST',
+                    body: JSON.stringify({ encryptedData })
                 });
 
                 const newPassword = {
@@ -88,29 +115,30 @@ const Manager = () => {
                     website,
                     username,
                     password
-                }
+                };
+
                 setPasswords(prev => [...prev, newPassword]);
 
-            }else{
+            } else {
                 // Update an existing password
-                await apiRequest(`/passwords/${editId}`,{
+                await apiRequest(`/passwords/${editId}`, {
                     method: 'PUT',
-                    body: JSON.stringify({
-                        website,
-                        username,
-                        password
-                    })
+                    body: JSON.stringify({ encryptedData })
                 });
 
                 setPasswords(prev =>
-                    prev.map(item => 
-                        item.id === editId ? {...item, website, username, password}:item
+                    prev.map(item =>
+                        item.id === editId
+                            ? { ...item, website, username, password }
+                            : item
                     )
                 );
             }
 
             setFeedback({
-                message: editId===null? "Password saved successfully!" : "Password updated successfully!",
+                message: editId === null
+                    ? "Password saved successfully!"
+                    : "Password updated successfully!",
                 type: "success"
             });
 
@@ -118,13 +146,15 @@ const Manager = () => {
             setWebsite("");
             setUsername("");
             setPassword("");
+
         } catch (error) {
             setFeedback({
                 message: error.message,
                 type: "error"
             });
+
         } finally {
-            setSaving(false); // after the password is finally saved we toggle the saving to false
+            setSaving(false);
         }
     };
 

@@ -1,7 +1,15 @@
 import { useState } from 'react'
-import AuthLayout from '../components/AuthLayout';
+import AuthLayout from '../components/AuthLayout'
 import apiRequest from '../api'
 import { useNavigate } from 'react-router-dom'
+import {
+    generateVaultKey,
+    generateSalt,
+    deriveKey,
+    wrapVaultKey,
+    generateRecoveryKey,
+    wrapVaultKeyWithRecovery
+} from '../utils/encryption';
 
 
 const Register = () => {
@@ -11,6 +19,9 @@ const Register = () => {
     const [error, setError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+    const [recoveryKey, setRecoveryKey] = useState('');
+    const [recoverySaved, setRecoverySaved] = useState(false);
+    const [copied, setCopied] = useState(false);
 
     const navigate = useNavigate();
 
@@ -34,17 +45,48 @@ const Register = () => {
             return;
         }
 
-        try{
-            const data = await apiRequest('/auth/register', {
-                method: 'POST',
-                body: JSON.stringify({email, password})
-            })
+        
+    try {
+        // 1. Generate the main vault key
+        const vaultKey = await generateVaultKey();
 
-            console.log('Registration successful:', data)
-            navigate('/login')
-        } catch(error) {
-            setError(error.message)
-        }
+        // 2. Generate salt and derive wrapping key
+        const salt = generateSalt();
+        const wrappingKey = await deriveKey(password, salt);
+
+        // 3. Protect vault key using master password
+        const wrappedVaultKey = await wrapVaultKey(
+            vaultKey,
+            wrappingKey
+        );
+
+        // 4. Generate recovery key and protect another copy
+        const recoveryKey = generateRecoveryKey();
+
+        const recoveryWrappedVaultKey = await wrapVaultKeyWithRecovery(
+            vaultKey,
+            recoveryKey
+        );
+
+        // 5. Register user and save encrypted key information
+        const data = await apiRequest('/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+                email,
+                password,
+                vaultKeySalt: salt,
+                wrappedVaultKey,
+                recoveryWrappedVaultKey
+            })
+        });
+
+        console.log('Registration successful:', data);
+
+        setRecoveryKey(recoveryKey);
+    } catch (error) {
+        setError(error.message);
+    }
+
     };
 
     const getPasswordStrength = (password) => {
@@ -61,6 +103,82 @@ const Register = () => {
     };
 
     const strength = getPasswordStrength(password);
+
+    if (recoveryKey) {
+        return (
+            <AuthLayout>
+                <div className="space-y-6">
+
+                    <div>
+                        <h2 className="text-3xl font-bold">
+                            Save your recovery key
+                        </h2>
+
+                        <p className="text-gray-400 mt-2">
+                            This key is your backup access to your password vault.
+                            Store it somewhere safe.
+                        </p>
+                    </div>
+
+                    <div className="rounded-lg border border-yellow-600/40 bg-yellow-500/10 p-4">
+                        <p className="text-yellow-400 font-semibold text-sm">
+                            Important: This key will only be shown once.
+                        </p>
+                        <p className="text-gray-400 text-sm mt-1">
+                            If you lose your master password and this recovery
+                            key, your vault cannot be recovered.
+                        </p>
+                    </div>
+
+                    <div className="rounded-lg bg-[#1B2238] border border-gray-700 p-4">
+                        <p className="text-sm text-gray-400 mb-3">
+                            Your recovery key
+                        </p>
+
+                        <p className="break-all font-mono text-sm select-all">
+                            {recoveryKey}
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={async () => {
+                            try {
+                                await navigator.clipboard.writeText(recoveryKey);
+                                setCopied(true);
+                            } catch {
+                                setCopied(false);
+                            }
+                        }}
+                        className="w-full rounded-lg border border-violet-500 text-violet-400 py-3 hover:bg-violet-500/10 transition"
+                    >
+                        {copied ? 'Copied!' : 'Copy recovery key'}
+                    </button>
+
+                    <label className="flex items-start gap-3 text-sm text-gray-300">
+                        <input
+                            type="checkbox"
+                            checked={recoverySaved}
+                            onChange={(e) => setRecoverySaved(e.target.checked)}
+                            className="mt-1 accent-violet-500"
+                        />
+
+                        I have saved my recovery key somewhere secure.
+                    </label>
+
+                    <button
+                        type="button"
+                        disabled={!recoverySaved}
+                        onClick={() => navigate('/login')}
+                        className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed py-3 font-semibold transition"
+                    >
+                        Continue to Login
+                    </button>
+
+                </div>
+            </AuthLayout>
+        );
+    }
 
     return (
         <AuthLayout>

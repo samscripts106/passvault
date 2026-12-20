@@ -3,6 +3,10 @@ import AuthLayout from '../components/AuthLayout';
 
 import { useNavigate } from 'react-router-dom';
 import apiRequest from '../api';
+import {
+    deriveKey,
+    unwrapVaultKey
+} from '../utils/encryption';
 
 const Login = ({ onLogin }) => {
     const [email, setEmail] = useState('');
@@ -22,17 +26,33 @@ const Login = ({ onLogin }) => {
             return;
         }
 
-        try{
-            const data = await apiRequest('/auth/login', {
+        try {
+            // 1. Authenticate user with backend
+            await apiRequest('/auth/login', {
                 method: 'POST',
                 body: JSON.stringify({ email, password })
             });
 
-            console.log('Login successful:', data);
+            // 2. Retrieve user's encryption metadata
+            const userData = await apiRequest('/auth/me');
 
-            await onLogin();
+            // 3. Derive wrapping key from entered master password
+            const wrappingKey = await deriveKey(
+                password,
+                userData.user.vaultKeySalt
+            );
+
+            // 4. Unwrap the original vault key
+            const vaultKey = await unwrapVaultKey(
+                userData.user.wrappedVaultKey,
+                wrappingKey
+            );
+
+            // 5. Pass user and vault key to App
+            await onLogin(userData.user, vaultKey);
 
             navigate('/vault');
+
         } catch (error) {
             setError(error.message);
         }

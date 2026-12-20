@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
-const userSchema = new mongoose.Schema({ //structure of a user document
-    email:{ //stores users email normalised to lowercase with surrounding spaces removed
+const userSchema = new mongoose.Schema({
+    email: {
         type: String,
         required: true,
         unique: true,
@@ -9,12 +9,43 @@ const userSchema = new mongoose.Schema({ //structure of a user document
         trim: true
     },
 
-    passwordHash: { //stores the Argon2id authentication hash
+    passwordHash: {
         type: String,
         required: true
-    }
-}, {timestamps: true}); //timestamps automatically adds a createdAt and updatedAt
+    },
 
-const User = mongoose.model('User', userSchema); //creates the user model
+    // Salt used to derive the wrapping key
+    vaultKeySalt: {
+        type: [Number],
+        required: true
+    },
+
+    // Vault key encrypted using the master-password-derived key
+    wrappedVaultKey: {
+        wrappedKey: {
+            type: [Number],
+            required: true
+        },
+        iv: {
+            type: [Number],
+            required: true
+        }
+    },
+
+    // Another encrypted copy of the vault key, protected by the recovery key
+    recoveryWrappedVaultKey: {
+        wrappedKey: {
+            type: [Number],
+            required: true
+        },
+        iv: {
+            type: [Number],
+            required: true
+        }
+    }
+
+}, { timestamps: true });
+
+const User = mongoose.model('User', userSchema);
 
 module.exports = User;
