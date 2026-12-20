@@ -1,7 +1,7 @@
 //authRoutes defines an endpoint
 const express = require('express');
 const {register, login, logout, getCurrentUser} = require('../controllers/authController');
-const authLimiter = require('../middleware/rateLimiter');
+const {authLimiter, recoveryRequestLimiter, recoveryVerifyLimiter} = require('../middleware/rateLimiter');
 
 const router = express.Router(); //creates a separate modular router to group related endpoints 
 
@@ -18,8 +18,9 @@ router.post('/register', authLimiter, register); //conects the /register endpoin
 router.post('/login', authLimiter, login); //conects the /login endpoint to login function
 router.post('/logout', logout); //connects the /logout endpoint to logout function
 router.get('/me', getCurrentUser) //connects the /me endpoiint to the getCurrentUser function
-router.post('/recovery/request', requestRecoveryOTP);
-router.post('/recovery/verify', verifyRecoveryOTP);
+
+router.post('/recovery/request', recoveryRequestLimiter, requestRecoveryOTP);
+router.post('/recovery/verify', recoveryVerifyLimiter, verifyRecoveryOTP);
 router.post('/recovery/reset', resetMasterPassword);
 
 module.exports = router;

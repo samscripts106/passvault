@@ -25,6 +25,10 @@ const recoverySchema = new mongoose.Schema({
     recoveryTokenExpiresAt: {
         type: Date,
         default: null
+    },
+    lastOtpSentAt: {
+        type: Date,
+        default:null
     }
 }, { timestamps: true });
 

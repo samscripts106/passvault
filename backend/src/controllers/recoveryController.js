@@ -30,6 +30,23 @@ const requestRecoveryOTP = async (req, res) => {
         const normalizedEmail = email.trim().toLowerCase();
         const user = await User.findOne({ email: normalizedEmail });
 
+        const existingRecovery = await Recovery.findOne({
+            email: normalizedEmail
+        });
+
+        if (
+            existingRecovery?.lastOtpSentAt &&
+            Date.now() - existingRecovery.lastOtpSentAt.getTime() < 60 * 1000
+        ) {
+            const elapsed = Date.now() - existingRecovery.lastOtpSentAt.getTime();
+            const retryAfter = Math.ceil((60000 - elapsed) / 1000);
+
+            return res.status(429).json({
+                message: `Please wait ${retryAfter} seconds before requesting another OTP.`,
+                retryAfter
+            });
+        }
+
         if (user) {
             const otp = crypto.randomInt(100000, 1000000).toString();
 
@@ -40,7 +57,8 @@ const requestRecoveryOTP = async (req, res) => {
                     otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
                     otpAttempts: 0,
                     recoveryTokenHash: null,
-                    recoveryTokenExpiresAt: null
+                    recoveryTokenExpiresAt: null,
+                    lastOtpSentAt: new Date()
                 },
                 { upsert: true, new: true, setDefaultsOnInsert: true }
             );

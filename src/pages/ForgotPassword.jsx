@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import AuthLayout from '../components/AuthLayout';
 import {
     generateSalt,
@@ -23,6 +23,17 @@ const ForgotPassword = () => {
     const [recoveryWrappedVaultKey, setRecoveryWrappedVaultKey] = useState(null);
     const [vaultKey, setVaultKey] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [resendSeconds, setResendSeconds] = useState(0);
+
+    useEffect(() => {
+        if(resendSeconds <= 0) return;
+
+        const timer = setInterval(() => {
+            setResendSeconds((prev) => Math.max(0, prev-1));
+        },1000);
+
+        return () => clearInterval(timer);
+    }, [resendSeconds])
 
     const API_URL = 'http://localhost:5001/api/auth';
 
@@ -43,8 +54,39 @@ const ForgotPassword = () => {
             if (!response.ok) throw new Error(data.message);
 
             setStep(2);
+            setResendSeconds(60);
         } catch (error) {
             setError(error.message || 'Unable to send verification code.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleResendOTP = async () => {
+        setError('');
+        setLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/recovery/request`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                if (response.status === 429 && data.retryAfter) {
+                    setResendSeconds(data.retryAfter);
+                }
+
+                throw new Error(data.message);
+            }
+
+            setOtp('');
+            setResendSeconds(60);
+        } catch (error) {
+            setError(error.message || 'Unable to resend OTP.');
         } finally {
             setLoading(false);
         }
@@ -272,6 +314,27 @@ const ForgotPassword = () => {
                                 }
                                 className="w-full rounded-lg bg-[#1B2238] border border-gray-700 px-4 py-3 outline-none focus:border-violet-500 tracking-widest"
                             />
+                        </div>
+
+                        <div className="flex items-center justify-between text-sm">
+                            <p className="text-gray-400">
+                                Didn't receive the code?
+                            </p>
+
+                            <button
+                                type="button"
+                                onClick={handleResendOTP}
+                                disabled={resendSeconds > 0 || loading}
+                                className={`font-medium transition ${
+                                    resendSeconds > 0 || loading
+                                        ? 'text-gray-500 cursor-not-allowed'
+                                        : 'text-violet-400 hover:text-violet-300'
+                                }`}
+                            >
+                                {resendSeconds > 0
+                                    ? `Resend in 00:${String(resendSeconds).padStart(2, '0')}`
+                                    : 'Resend OTP'}
+                            </button>
                         </div>
 
                         <button
