@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import './App.css'
 import Navbar from './components/Navbar'
 import Manager from './components/Manager'
@@ -13,10 +13,26 @@ import apiRequest from './api'
 import ProtectedRoute from './components/ProtectedRoute'
 import GuestRoute from './components/GuestRoute'
 
+const RecoveryRoute = ({ loading }) => {
+    const location = useLocation();
+
+    if (loading) return null;
+
+    if (!location.state?.fromSettings) {
+        return <Navigate to="/vault" replace />;
+    }
+
+    return <ForgotPassword />;
+};
+
 function App() {
   const [user, setUser] = useState(null) // user stores the currently authenticated user's info
   const [loading, setLoading] = useState(true) // tells us whether the session is still running
   const [vaultKey, setVaultKey] = useState(null);
+
+  const [autoLockTimeout, setAutoLockTimeout] = useState(
+      () => localStorage.getItem('passvaultAutoLock') || '5'
+  );
 
   const updateUser = (userData, key) => {
       setUser(userData);
@@ -33,12 +49,110 @@ function App() {
           setVaultKey(null);
       } catch (error) {
           console.error('Logout failed:', error.message);
+      } finally {
+          setUser(null);
+          setVaultKey(null);
       }
   };
 
+
   useEffect(() => {
-      setLoading(false);
+      const checkSession = async () => {
+          try {
+              const userData = await apiRequest('/auth/me');
+              setUser(userData.user);
+          } catch (error) {
+              setUser(null);
+          } finally {
+              setLoading(false);
+          }
+      };
+
+      checkSession();
   }, []);
+
+  // Save automatic logout preference
+useEffect(() => {
+    localStorage.setItem('passvaultAutoLock', autoLockTimeout);
+}, [autoLockTimeout]);
+
+// Automatic logout after inactivity
+useEffect(() => {
+      if (!user) return;
+
+      let timer;
+      let loggingOut = false;
+
+      const logoutForInactivity = async () => {
+          if (loggingOut) return;
+
+          loggingOut = true;
+
+          try {
+              await apiRequest('/auth/logout', {
+                  method: 'POST'
+              });
+          } catch (error) {
+              console.error('Automatic logout failed:', error.message);
+          } finally {
+              setUser(null);
+              setVaultKey(null);
+          }
+      };
+
+      const resetTimer = () => {
+          clearTimeout(timer);
+
+          if (autoLockTimeout === 'immediately') return;
+
+          timer = setTimeout(
+              logoutForInactivity,
+              Number(autoLockTimeout) * 60 * 1000
+          );
+      };
+
+      const handleVisibilityChange = () => {
+          if (
+              autoLockTimeout === 'immediately' &&
+              document.hidden
+          ) {
+              logoutForInactivity();
+          }
+      };
+
+      const events = [
+          'mousemove',
+          'mousedown',
+          'click',
+          'scroll',
+          'keydown',
+          'touchstart'
+      ];
+
+      events.forEach(event => {
+          window.addEventListener(event, resetTimer);
+      });
+
+      document.addEventListener(
+          'visibilitychange',
+          handleVisibilityChange
+      );
+
+      resetTimer();
+
+      return () => {
+          clearTimeout(timer);
+
+          events.forEach(event => {
+              window.removeEventListener(event, resetTimer);
+          });
+
+          document.removeEventListener(
+              'visibilitychange',
+              handleVisibilityChange
+          );
+      };
+  }, [user, autoLockTimeout]);
 
   return (
     <BrowserRouter>
@@ -67,7 +181,10 @@ function App() {
           <ProtectedRoute user={user} loading={loading}>
               <>
                   <Navbar />
-                  <Settings />
+                  <Settings
+                      autoLockTimeout={autoLockTimeout}
+                      setAutoLockTimeout={setAutoLockTimeout}
+                  />
               </>
           </ProtectedRoute>
           }
@@ -104,12 +221,8 @@ function App() {
           }
         />
         <Route
-          path="/forgot-password"
-          element={
-            <GuestRoute user={user} loading={loading}>
-              <ForgotPassword />
-            </GuestRoute>
-          }
+            path="/forgot-password"
+            element={<RecoveryRoute loading={loading} />}
         />
       </Routes>
     </BrowserRouter>
