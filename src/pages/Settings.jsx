@@ -7,19 +7,22 @@ const Settings = ({ autoLockTimeout, setAutoLockTimeout }) => {
   const navigate = useNavigate();
 
   const [sessions, setSessions] = useState([]);
+  const [loginHistory, setLoginHistory] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
+  const [loadingHistory, setLoadingHistory] = useState(true);
   const [sessionError, setSessionError] = useState('');
+  const [historyError, setHistoryError] = useState('');
   const [actionLoading, setActionLoading] = useState('');
 
   const fetchSessions = async () => {
     try {
       setSessionError('');
       const data = await apiRequest('/auth/sessions');
+
       setSessions(
         [...data.sessions].sort((a, b) => {
           if (a.isCurrent) return -1;
           if (b.isCurrent) return 1;
-
           return new Date(b.loginAt) - new Date(a.loginAt);
         })
       );
@@ -30,8 +33,21 @@ const Settings = ({ autoLockTimeout, setAutoLockTimeout }) => {
     }
   };
 
+  const fetchLoginHistory = async () => {
+    try {
+      setHistoryError('');
+      const data = await apiRequest('/auth/sessions/history');
+      setLoginHistory(data.history);
+    } catch (error) {
+      setHistoryError(error.message || 'Could not load login history');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
   useEffect(() => {
     fetchSessions();
+    fetchLoginHistory();
   }, []);
 
   const handleRevoke = async (sessionRef) => {
@@ -68,7 +84,6 @@ const Settings = ({ autoLockTimeout, setAutoLockTimeout }) => {
 
   const formatDate = (date) => {
     if (!date) return 'Unknown';
-
     return new Date(date).toLocaleString();
   };
 
@@ -207,6 +222,63 @@ const Settings = ({ autoLockTimeout, setAutoLockTimeout }) => {
                 </div>
               )}
             </div>
+
+            {/* Login History */}
+            <div className="border-t border-white/10 pt-4 mt-5">
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div>
+                  <p className="font-medium">Recent Login History</p>
+                  <p className="mt-1 text-xs text-gray-400">
+                    Your last 5 successful login attempts.
+                  </p>
+                </div>
+
+                <button
+                  onClick={fetchLoginHistory}
+                  disabled={loadingHistory}
+                  className="text-sm text-purple-400 hover:text-purple-300 disabled:opacity-50"
+                >
+                  Refresh
+                </button>
+              </div>
+
+              {loadingHistory ? (
+                <p className="text-sm text-gray-400">
+                  Loading login history...
+                </p>
+              ) : historyError ? (
+                <p className="text-sm text-red-400">
+                  {historyError}
+                </p>
+              ) : loginHistory.length === 0 ? (
+                <p className="text-sm text-gray-400">
+                  No login history available.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {loginHistory.map((entry, index) => (
+                    <div
+                      key={`${entry.loginAt}-${index}`}
+                      className="rounded-lg border border-white/10 bg-[#0B1020] p-4"
+                    >
+                      <p className="font-medium text-sm">
+                        {entry.browser} · {entry.os}
+                      </p>
+
+                      <p className="mt-1 text-xs text-gray-400">
+                        {entry.device}
+                      </p>
+
+                      <div className="mt-3 space-y-1 text-xs text-gray-400">
+                        <p>IP address: {entry.ipAddress}</p>
+                        <p>Logged in: {formatDate(entry.loginAt)}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
           </section>
 
           {/* Vault */}

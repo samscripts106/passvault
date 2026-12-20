@@ -164,8 +164,63 @@ const logoutOtherSessions = async (req, res) => {
     }
 };
 
+const recordLogin = async (userId, userAgent, ipAddress) => {
+    const client = await clientPromise;
+    const collection = client.db().collection('login_history');
+
+    await collection.insertOne({
+        userId,
+        userAgent,
+        ipAddress,
+        loginAt: new Date()
+    });
+
+    const oldRecords = await collection
+        .find({ userId })
+        .sort({ loginAt: -1 })
+        .skip(5)
+        .project({ _id: 1 })
+        .toArray();
+
+    if (oldRecords.length > 0) {
+        await collection.deleteMany({
+            _id: { $in: oldRecords.map(record => record._id) }
+        });
+    }
+};
+
+const getLoginHistory = async (req, res) => {
+    try {
+        const client = await clientPromise;
+        const collection = client.db().collection('login_history');
+
+        const records = await collection
+            .find({ userId: req.session.userId })
+            .sort({ loginAt: -1 })
+            .limit(5)
+            .toArray();
+
+        const history = records.map(record => ({
+            ...getDeviceInfo(record.userAgent || 'Unknown'),
+            ipAddress: record.ipAddress || 'Unknown',
+            loginAt: record.loginAt
+        }));
+
+        return res.status(200).json({ history });
+
+    } catch (error) {
+        console.error('Get login history error:', error.message);
+
+        return res.status(500).json({
+            message: 'Could not retrieve login history'
+        });
+    }
+};
+
 module.exports = {
     getActiveSessions,
     revokeSession,
-    logoutOtherSessions
+    logoutOtherSessions,
+    recordLogin,
+    getLoginHistory
 };

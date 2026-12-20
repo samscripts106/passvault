@@ -2,6 +2,7 @@
 const argon2 = require('argon2');
 const User = require('../models/user');
 const mongoose = require('mongoose');
+const { recordLogin } = require('./sessionController');
 
 //New user registration
 const register = async (req, res) => {
@@ -150,6 +151,14 @@ const login = async (req, res) => {
                     resolve();
                 });
             });
+        });
+
+        await recordLogin(
+            user._id.toString(),
+            req.session.userAgent,
+            req.session.ipAddress
+        ).catch(error => {
+            console.error('Login history error:', error.message);
         });
 
         res.status(200).json({

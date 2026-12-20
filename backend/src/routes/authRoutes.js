@@ -7,7 +7,8 @@ const router = express.Router(); //creates a separate modular router to group re
 const {
     getActiveSessions,
     revokeSession,
-    logoutOtherSessions
+    logoutOtherSessions,
+    getLoginHistory
 } = require('../controllers/sessionController');
 
 const {
@@ -33,6 +34,7 @@ router.post('/recovery/destroy', recoveryVerifyLimiter, destroyVault);
 router.get('/sessions', requireAuth, getActiveSessions);
 router.delete('/sessions/:sessionRef', requireAuth, revokeSession);
 router.post('/sessions/logout-others', requireAuth, logoutOtherSessions);
+router.get('/sessions/history', requireAuth, getLoginHistory);
 
 module.exports = router;
 
