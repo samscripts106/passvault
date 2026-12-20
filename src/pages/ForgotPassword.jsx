@@ -1,6 +1,11 @@
-
 import { useState } from 'react';
 import AuthLayout from '../components/AuthLayout';
+import {
+    generateSalt,
+    deriveKey,
+    unwrapVaultKeyWithRecovery,
+    wrapVaultKey
+} from '../utils/encryption';
 
 const ForgotPassword = () => {
     const [step, setStep] = useState(1);
@@ -14,43 +19,84 @@ const ForgotPassword = () => {
     const [error, setError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
-    const handleEmailSubmit = (e) => {
+    const [recoveryToken, setRecoveryToken] = useState('');
+    const [recoveryWrappedVaultKey, setRecoveryWrappedVaultKey] = useState(null);
+    const [vaultKey, setVaultKey] = useState(null);
+    const [loading, setLoading] = useState(false);
+
+    const API_URL = 'http://localhost:5001/api/auth';
+
+    const handleEmailSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setLoading(true);
 
-        if (!email) {
-            setError('Please enter your email address.');
-            return;
+        try {
+            const response = await fetch(`${API_URL}/recovery/request`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) throw new Error(data.message);
+
+            setStep(2);
+        } catch (error) {
+            setError(error.message || 'Unable to send verification code.');
+        } finally {
+            setLoading(false);
         }
-
-        setStep(2);
     };
 
-    const handleOtpSubmit = (e) => {
+    const handleOtpSubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setLoading(true);
 
-        if (otp.length !== 6) {
-            setError('Please enter a valid 6-digit OTP.');
-            return;
+        try {
+            const response = await fetch(`${API_URL}/recovery/verify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, otp })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) throw new Error(data.message);
+
+            setRecoveryToken(data.recoveryToken);
+            setRecoveryWrappedVaultKey(data.recoveryWrappedVaultKey);
+            setStep(3);
+        } catch (error) {
+            setError(error.message || 'OTP verification failed.');
+        } finally {
+            setLoading(false);
         }
-
-        setStep(3);
     };
 
-    const handleRecoverySubmit = (e) => {
+    const handleRecoverySubmit = async (e) => {
         e.preventDefault();
         setError('');
+        setLoading(true);
 
-        if (!recoveryKey.trim()) {
-            setError('Please enter your recovery key.');
-            return;
+        try {
+            const key = await unwrapVaultKeyWithRecovery(
+                recoveryWrappedVaultKey,
+                recoveryKey.trim()
+            );
+
+            setVaultKey(key);
+            setStep(4);
+        } catch (error) {
+            setError('Invalid recovery key. Please check your saved key.');
+        } finally {
+            setLoading(false);
         }
-
-        setStep(4);
     };
 
-    const handlePasswordSubmit = (e) => {
+    const handlePasswordSubmit = async (e) => {
         e.preventDefault();
         setError('');
 
@@ -64,7 +110,43 @@ const ForgotPassword = () => {
             return;
         }
 
-        setStep(5);
+        setLoading(true);
+
+        try {
+            const salt = generateSalt();
+            const wrappingKey = await deriveKey(password, salt);
+
+            const wrappedKey = await wrapVaultKey(
+                vaultKey,
+                wrappingKey
+            );
+
+            const response = await fetch(`${API_URL}/recovery/reset`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email,
+                    recoveryToken,
+                    newPassword: password,
+                    vaultKeySalt: salt,
+                    wrappedVaultKey: wrappedKey
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) throw new Error(data.message);
+
+            setStep(5);
+            setRecoveryKey('');
+            setPassword('');
+            setConfirmPassword('');
+            setVaultKey(null);
+        } catch (error) {
+            setError(error.message || 'Password recovery failed.');
+        } finally {
+            setLoading(false);
+        }
     };
 
     const steps = [
@@ -163,8 +245,9 @@ const ForgotPassword = () => {
                         <button
                             type="submit"
                             className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
+                            disabled={loading}
                         >
-                            Continue
+                            {loading ? 'Sending OTP...' : 'Continue'}
                         </button>
                     </form>
                 )}
@@ -194,8 +277,9 @@ const ForgotPassword = () => {
                         <button
                             type="submit"
                             className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
+                            disabled={loading}
                         >
-                            Verify OTP
+                            {loading ? 'Verifying...' : 'Verify OTP'}
                         </button>
                     </form>
                 )}
@@ -226,8 +310,9 @@ const ForgotPassword = () => {
                         <button
                             type="submit"
                             className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
+                            disabled={loading}
                         >
-                            Verify Recovery Key
+                            {loading ? 'Verifying...' : 'Verify Recovery Key'}
                         </button>
                     </form>
                 )}
@@ -308,8 +393,9 @@ const ForgotPassword = () => {
                         <button
                             type="submit"
                             className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
+                            disabled={loading}
                         >
-                            Reset Master Password
+                            {loading ? 'Resetting...' : 'Reset Master Password'}
                         </button>
                     </form>
                 )}

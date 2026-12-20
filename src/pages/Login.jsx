@@ -120,14 +120,13 @@ const Login = ({ onLogin }) => {
                         </p>
                     )}
 
-                    <div className="flex justify-end">
-                        <button
-                            type="button"
-                            className="text-sm text-violet-400 hover:text-violet-300 transition"
-                        >
-                            Forgot password?
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/forgot-password')}
+                        className="text-sm text-violet-400 hover:text-violet-300 transition"
+                    >
+                        Forgot password?
+                    </button>
 
                     <button
                         type="submit"

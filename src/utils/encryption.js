@@ -135,7 +135,7 @@ export const unwrapVaultKey = async (wrappedData, wrappingKey) => {
         {
             name: 'AES-GCM'
         },
-        false,
+        true,
         ['encrypt', 'decrypt']
     );
 

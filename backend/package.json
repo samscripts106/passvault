@@ -21,7 +21,8 @@
     "express-rate-limit": "^8.7.6",
     "express-session": "^1.19.0",
     "helmet": "^9.0.0",
-    "mongoose": "^9.12.1"
+    "mongoose": "^9.12.1",
+    "nodemailer": "^10.6.8"
   },
   "allowScripts": {
     "argon2@0.45.2": true

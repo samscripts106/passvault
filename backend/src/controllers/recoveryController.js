@@ -1,0 +1,242 @@
+const crypto = require('crypto');
+const argon2 = require('argon2');
+
+const User = require('../models/user');
+const Recovery = require('../models/recovery');
+const sendOTPEmail = require('../utils/sendEmail');
+
+const hashOTP = (otp) => {
+    return crypto
+        .createHmac('sha256', process.env.OTP_SECRET)
+        .update(otp)
+        .digest('hex');
+};
+
+const hashToken = (token) => {
+    return crypto.createHash('sha256').update(token).digest('hex');
+};
+
+// Step 1: Send OTP
+const requestRecoveryOTP = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (typeof email !== 'string' || !email.trim()) {
+            return res.status(400).json({
+                message: 'Email is required'
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        const user = await User.findOne({ email: normalizedEmail });
+
+        if (user) {
+            const otp = crypto.randomInt(100000, 1000000).toString();
+
+            await Recovery.findOneAndUpdate(
+                { email: normalizedEmail },
+                {
+                    otpHash: hashOTP(otp),
+                    otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000),
+                    otpAttempts: 0,
+                    recoveryTokenHash: null,
+                    recoveryTokenExpiresAt: null
+                },
+                { upsert: true, new: true, setDefaultsOnInsert: true }
+            );
+
+            await sendOTPEmail(normalizedEmail, otp);
+        }
+
+        return res.status(200).json({
+            message: 'If an account exists, a verification code has been sent.'
+        });
+
+    } catch (error) {
+        console.error('Recovery OTP error:', error.message);
+
+        return res.status(500).json({
+            message: 'Unable to process recovery request'
+        });
+    }
+};
+
+// Step 2: Verify OTP
+const verifyRecoveryOTP = async (req, res) => {
+    try {
+        const { email, otp } = req.body;
+
+        if (
+            typeof email !== 'string' ||
+            typeof otp !== 'string' ||
+            !/^\d{6}$/.test(otp)
+        ) {
+            return res.status(400).json({
+                message: 'Invalid email or OTP'
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const recovery = await Recovery.findOne({
+            email: normalizedEmail
+        });
+
+        if (
+            !recovery ||
+            recovery.otpExpiresAt < new Date() ||
+            recovery.otpAttempts >= 5
+        ) {
+            return res.status(400).json({
+                message: 'Invalid or expired OTP'
+            });
+        }
+
+        if (recovery.otpHash !== hashOTP(otp)) {
+            recovery.otpAttempts += 1;
+            await recovery.save();
+
+            return res.status(400).json({
+                message: 'Invalid or expired OTP'
+            });
+        }
+        
+        const user = await User.findOne({ email: normalizedEmail });
+
+        if (!user) {
+            return res.status(400).json({
+                message: 'Invalid or expired OTP'
+            });
+        }
+
+        const recoveryToken = crypto.randomBytes(32).toString('hex');
+
+        recovery.recoveryTokenHash = hashToken(recoveryToken);
+        recovery.recoveryTokenExpiresAt = new Date(
+            Date.now() + 10 * 60 * 1000
+        );
+
+        // Make the OTP unusable after successful verification
+        recovery.otpExpiresAt = new Date(0);
+
+        await recovery.save();
+
+
+        return res.status(200).json({
+            message: 'OTP verified',
+            recoveryToken,
+            recoveryWrappedVaultKey: user.recoveryWrappedVaultKey
+        });
+
+    } catch (error) {
+        console.error('OTP verification error:', error.message);
+
+        return res.status(500).json({
+            message: 'Internal server error'
+        });
+    }
+};
+
+// Step 3: Reset master password
+const resetMasterPassword = async (req, res) => {
+    try {
+        const {
+            email,
+            recoveryToken,
+            newPassword,
+            vaultKeySalt,
+            wrappedVaultKey
+        } = req.body;
+
+        if (
+            typeof email !== 'string' ||
+            typeof recoveryToken !== 'string' ||
+            typeof newPassword !== 'string' ||
+            !newPassword ||
+            !Array.isArray(vaultKeySalt) ||
+            vaultKeySalt.length !== 16 ||
+            !wrappedVaultKey ||
+            !Array.isArray(wrappedVaultKey.wrappedKey) ||
+            wrappedVaultKey.wrappedKey.length !== 48 ||
+            !Array.isArray(wrappedVaultKey.iv) ||
+            wrappedVaultKey.iv.length !== 12
+        ) {
+            return res.status(400).json({
+                message: 'Invalid recovery information'
+            });
+        }
+
+        const isValidBytes = (value) =>
+            value.every(byte =>
+                Number.isInteger(byte) && byte >= 0 && byte <= 255
+            );
+
+        if (
+            !isValidBytes(vaultKeySalt) ||
+            !isValidBytes(wrappedVaultKey.wrappedKey) ||
+            !isValidBytes(wrappedVaultKey.iv)
+        ) {
+            return res.status(400).json({
+                message: 'Invalid encryption information'
+            });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({
+                message: 'Password must be at least 8 characters'
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const recovery = await Recovery.findOne({
+            email: normalizedEmail,
+            recoveryTokenHash: hashToken(recoveryToken),
+            recoveryTokenExpiresAt: { $gt: new Date() }
+        });
+
+        if (!recovery) {
+            return res.status(401).json({
+                message: 'Invalid or expired recovery authorization'
+            });
+        }
+
+        // Consume the recovery authorization before updating the account
+        await Recovery.deleteOne({ _id: recovery._id });
+
+        const passwordHash = await argon2.hash(newPassword);
+
+        const user = await User.findOneAndUpdate(
+            { email: normalizedEmail },
+            {
+                passwordHash,
+                vaultKeySalt,
+                wrappedVaultKey
+            },
+            { new: true }
+        );
+
+        if (!user) {
+            return res.status(404).json({
+                message: 'Account not found'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Master password reset successful'
+        });
+
+    } catch (error) {
+        console.error('Password recovery error:', error.message);
+
+        return res.status(500).json({
+            message: 'Internal server error'
+        });
+    }
+};
+
+module.exports = {
+    requestRecoveryOTP,
+    verifyRecoveryOTP,
+    resetMasterPassword
+};
