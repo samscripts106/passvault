@@ -1,11 +1,38 @@
-// Checks whether the user is authenticated
-const requireAuth =  (req, res, next) => {
-    if(!req.session.userId){ //checks whether a logged-in user's ID exists in the session
-        return res.status(401).json({
-            message: 'Not authenticated'
+const User = require('../models/user');
+
+const requireAuth = async (req, res, next) => {
+    try {
+        if (!req.session.userId) {
+            return res.status(401).json({
+                message: 'Not authenticated'
+            });
+        }
+
+        const user = await User.findById(req.session.userId)
+            .select('sessionVersion');
+
+        if (
+            !user ||
+            req.session.sessionVersion !== user.sessionVersion
+        ) {
+            return req.session.destroy(() => {
+                res.clearCookie('connect.sid');
+
+                return res.status(401).json({
+                    message: 'Session expired. Please log in again.'
+                });
+            });
+        }
+
+        next();
+
+    } catch (error) {
+        console.error('Authentication error:', error.message);
+
+        return res.status(500).json({
+            message: 'Authentication failed'
         });
     }
-    next(); //allows authenticated reqs to proceed to the controller
-}
+};
 
 module.exports = requireAuth;

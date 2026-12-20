@@ -24,6 +24,8 @@ const ForgotPassword = () => {
     const [vaultKey, setVaultKey] = useState(null);
     const [loading, setLoading] = useState(false);
     const [resendSeconds, setResendSeconds] = useState(0);
+    const [showDestroyConfirm, setShowDestroyConfirm] = useState(false);
+    const [destroyConfirmation, setDestroyConfirmation] = useState('');
 
     useEffect(() => {
         if(resendSeconds <= 0) return;
@@ -191,6 +193,47 @@ const ForgotPassword = () => {
         }
     };
 
+    const handleDestroyVault = async (e) => {
+        e.preventDefault();
+        setError('');
+
+        if (destroyConfirmation !== 'DESTROY') {
+            setError('Please type DESTROY to confirm permanent deletion.');
+            return;
+        }
+
+        setLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/recovery/destroy`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email,
+                    recoveryToken,
+                    confirmation: 'DESTROY'
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message);
+            }
+
+            setRecoveryToken('');
+            setRecoveryWrappedVaultKey(null);
+            setRecoveryKey('');
+            setDestroyConfirmation('');
+            setStep(6);
+
+        } catch (error) {
+            setError(error.message || 'Unable to destroy vault.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     const steps = [
         'Email',
         'OTP',
@@ -232,7 +275,11 @@ const ForgotPassword = () => {
                 {/* Heading */}
                 <div>
                     <h2 className="text-3xl font-bold">
-                        {step === 5 ? 'Vault recovered!' : 'Recover your account'}
+                        {step === 5
+                            ? 'Vault recovered!'
+                            : step === 6
+                                ? 'Start fresh'
+                                : 'Recover your account'}
                     </h2>
 
                     <p className="text-gray-400 mt-2">
@@ -241,11 +288,12 @@ const ForgotPassword = () => {
                         {step === 3 && 'Enter your saved PassVault recovery key.'}
                         {step === 4 && 'Create a new master password for your account.'}
                         {step === 5 && 'Your recovery process is complete.'}
+                        {step === 6 && 'Your old vault has been permanently deleted.'}
                     </p>
                 </div>
 
                 {/* Progress indicator */}
-                {step < 5 && (
+                {step < 5 && step !== 3 && (
                     <div className="space-y-3">
                         <div className="flex justify-between gap-1">
                             {steps.map((label, index) => (
@@ -347,37 +395,114 @@ const ForgotPassword = () => {
                     </form>
                 )}
 
-                {/* Step 3: Recovery Key */}
+                {/* Step 3: Recovery Key or Destroy Vault */}
                 {step === 3 && (
-                    <form onSubmit={handleRecoverySubmit} className="space-y-4">
-                        <div>
-                            <label className="block text-sm mb-2">
-                                Recovery key
-                            </label>
+                    <div className="space-y-5">
 
-                            <input
-                                type="text"
-                                required
-                                placeholder="Enter your recovery key"
-                                value={recoveryKey}
-                                onChange={(e) => setRecoveryKey(e.target.value)}
-                                className="w-full rounded-lg bg-[#1B2238] border border-gray-700 px-4 py-3 outline-none focus:border-violet-500"
-                            />
+                        {!showDestroyConfirm ? (
+                            <>
+                                <form onSubmit={handleRecoverySubmit} className="space-y-4">
+                                    <div>
+                                        <label className="block text-sm mb-2">
+                                            Recovery key
+                                        </label>
 
-                            <p className="text-xs text-gray-400 mt-2">
-                                Find this key in the Emergency Kit you saved
-                                when creating your account.
-                            </p>
-                        </div>
+                                        <input
+                                            type="text"
+                                            required
+                                            placeholder="Enter your recovery key"
+                                            value={recoveryKey}
+                                            onChange={(e) => setRecoveryKey(e.target.value)}
+                                            className="w-full rounded-lg bg-[#1B2238] border border-gray-700 px-4 py-3 outline-none focus:border-violet-500"
+                                        />
 
-                        <button
-                            type="submit"
-                            className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
-                            disabled={loading}
-                        >
-                            {loading ? 'Verifying...' : 'Verify Recovery Key'}
-                        </button>
-                    </form>
+                                        <p className="text-xs text-gray-400 mt-2">
+                                            Find this key in the Emergency Kit you saved
+                                            when creating your account.
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        disabled={loading}
+                                        className="w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
+                                    >
+                                        {loading ? 'Verifying...' : 'Recover My Vault'}
+                                    </button>
+                                </form>
+
+                                <div className="border-t border-gray-700 pt-5 space-y-3">
+                                    <p className="text-sm text-gray-400">
+                                        Lost your recovery key?
+                                    </p>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setError('');
+                                            setShowDestroyConfirm(true);
+                                        }}
+                                        className="w-full rounded-lg border border-red-500/50 text-red-400 hover:bg-red-500/10 py-3 font-semibold transition"
+                                    >
+                                        Destroy Vault & Start Fresh
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <form onSubmit={handleDestroyVault} className="space-y-4">
+                                <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 space-y-2">
+                                    <h3 className="font-semibold text-red-400">
+                                        Permanently destroy your vault?
+                                    </h3>
+
+                                    <p className="text-sm text-gray-300">
+                                        This will permanently delete your account and all
+                                        saved passwords. Your existing vault cannot be
+                                        recovered afterwards.
+                                    </p>
+
+                                    <p className="text-sm font-semibold text-red-400">
+                                        This action cannot be undone.
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm mb-2">
+                                        Type DESTROY to confirm
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        required
+                                        value={destroyConfirmation}
+                                        onChange={(e) => setDestroyConfirmation(e.target.value)}
+                                        placeholder="Type DESTROY"
+                                        className="w-full rounded-lg bg-[#1B2238] border border-gray-700 px-4 py-3 outline-none focus:border-red-500"
+                                    />
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={loading || destroyConfirmation !== 'DESTROY'}
+                                    className="w-full rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 py-3 font-semibold transition"
+                                >
+                                    {loading ? 'Destroying Vault...' : 'Permanently Delete My Vault'}
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowDestroyConfirm(false);
+                                        setDestroyConfirmation('');
+                                        setError('');
+                                    }}
+                                    className="w-full text-sm text-gray-400 hover:text-white"
+                                >
+                                    Cancel
+                                </button>
+                            </form>
+                        )}
+                    </div>
                 )}
 
                 {/* Step 4: New Password */}
@@ -482,6 +607,31 @@ const ForgotPassword = () => {
                     </div>
                 )}
 
+                {/* Step 6: Vault Destroyed */}
+                {step === 6 && (
+                    <div className="space-y-4">
+                        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-5 text-center">
+                            <div className="text-3xl mb-3">✓</div>
+
+                            <p className="font-semibold text-red-400">
+                                Vault permanently destroyed
+                            </p>
+
+                            <p className="text-sm text-gray-400 mt-2">
+                                Your old account and saved passwords have been deleted.
+                                You can now create a new account using the same email.
+                            </p>
+                        </div>
+
+                        <a
+                            href="/register"
+                            className="block text-center w-full rounded-lg bg-violet-600 hover:bg-violet-700 py-3 font-semibold transition"
+                        >
+                            Create New Account
+                        </a>
+                    </div>
+                )}
+
                 {/* Error */}
                 {error && (
                     <p className="text-red-400 text-sm">
@@ -490,7 +640,7 @@ const ForgotPassword = () => {
                 )}
 
                 {/* Back button */}
-                {step > 1 && step < 5 && (
+                {step > 1 && step < 5 && step !== 3 && (
                     <button
                         type="button"
                         onClick={() => {

@@ -139,6 +139,7 @@ const login = async (req, res) => {
                 if(err) return reject(err);
 
                 req.session.userId = user._id.toString();
+                req.session.sessionVersion = user.sessionVersion;
 
                 req.session.save((err) => {
                     if(err) return reject(err);

@@ -1,5 +1,7 @@
 const crypto = require('crypto');
 const argon2 = require('argon2');
+const mongoose = require('mongoose');
+const Password = require('../models/password');
 
 const User = require('../models/user');
 const Recovery = require('../models/recovery');
@@ -226,9 +228,12 @@ const resetMasterPassword = async (req, res) => {
             {
                 passwordHash,
                 vaultKeySalt,
-                wrappedVaultKey
+                wrappedVaultKey,
+                $inc: {
+                    sessionVersion: 1
+                }
             },
-            { new: true }
+            { returnDocument: 'after' }
         );
 
         if (!user) {
@@ -250,8 +255,100 @@ const resetMasterPassword = async (req, res) => {
     }
 };
 
+// Step 4: Permanently destroy vault and account
+const destroyVault = async (req, res) => {
+    const session = await mongoose.startSession();
+
+    try {
+        const { email, recoveryToken, confirmation } = req.body;
+
+        if (
+            typeof email !== 'string' ||
+            !email.trim() ||
+            typeof recoveryToken !== 'string' ||
+            confirmation !== 'DESTROY'
+        ) {
+            return res.status(400).json({
+                message: 'Invalid deletion request'
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+        let result = 'success';
+
+        await session.withTransaction(async () => {
+
+            // Check that the authorization token is valid
+            const recovery = await Recovery.findOne({
+                email: normalizedEmail,
+                recoveryTokenHash: hashToken(recoveryToken),
+                recoveryTokenExpiresAt: { $gt: new Date() }
+            }).session(session);
+
+            if (!recovery) {
+                result = 'unauthorized';
+                return;
+            }
+
+            const user = await User.findOne({
+                email: normalizedEmail
+            }).session(session);
+
+            if (!user) {
+                result = 'notFound';
+                return;
+            }
+
+            // Delete all vault entries
+            await Password.deleteMany(
+                { user: user._id },
+                { session }
+            );
+
+            // Delete the account
+            await User.deleteOne(
+                { _id: user._id },
+                { session }
+            );
+
+            // Delete recovery information and consume the token
+            await Recovery.deleteOne(
+                { _id: recovery._id },
+                { session }
+            );
+        });
+
+        if (result === 'unauthorized') {
+            return res.status(401).json({
+                message: 'Invalid or expired deletion authorization'
+            });
+        }
+
+        if (result === 'notFound') {
+            return res.status(404).json({
+                message: 'Account not found'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Vault and account permanently deleted. You can register again.'
+        });
+
+    } catch (error) {
+        console.error('Vault deletion error:', error.message);
+
+        return res.status(500).json({
+            message: 'Unable to delete vault'
+        });
+
+    } finally {
+        await session.endSession();
+    }
+};
+
 module.exports = {
     requestRecoveryOTP,
     verifyRecoveryOTP,
-    resetMasterPassword
+    resetMasterPassword,
+    destroyVault
 };
