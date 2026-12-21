@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL || 'http://localhost:5001/api' //API is the base URL of our express backend
+const API = import.meta.env.VITE_API_URL || '/api' //API is the base URL of our express backend
 
 //apiRequest utility builds the URL, attaches cookies and configures headers and then parses the response and checks HTTP status 
 
