@@ -36,9 +36,13 @@ const requestRecoveryOTP = async (req, res) => {
 
         console.log('Recovery: user lookup completed');
 
+        console.log('Recovery: starting recovery lookup');
+
         const existingRecovery = await Recovery.findOne({
             email: normalizedEmail
         });
+
+        console.log('Recovery: recovery lookup completed');
 
         if (
             existingRecovery?.lastOtpSentAt &&
@@ -56,6 +60,8 @@ const requestRecoveryOTP = async (req, res) => {
         if (user) {
             const otp = crypto.randomInt(100000, 1000000).toString();
 
+            console.log('Recovery: starting database update');
+
             await Recovery.findOneAndUpdate(
                 { email: normalizedEmail },
                 {
@@ -69,7 +75,13 @@ const requestRecoveryOTP = async (req, res) => {
                 { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
             );
 
+            console.log('Recovery: database update completed');
+
+            console.log('Recovery: starting email send');
+
             await sendOTPEmail(normalizedEmail, otp);
+
+            console.log('Recovery: email sent');
         }
 
         return res.status(200).json({
