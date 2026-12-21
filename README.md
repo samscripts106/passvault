@@ -10,7 +10,7 @@ A full-stack password manager built with React, Node.js, Express, and MongoDB. I
 |:---:|:---:|
 | <img src="frontend/src/assets/savedpwcards.png" width="420" alt="Saved passwords"> | <img src="frontend/src/assets/pwform.png" width="420" alt="Password generator"> |
 | **Vault Lock** | **Recovery Key** |
-| <img src="frontend/src/assets/vaultlocked.png" width="420" alt="Vault locked screen"> | <img src="frontend/src/assets/recoverykey.png" width="420" alt="Recovery key setup"> |
+| <img src="frontend/src/assets/otp.png" width="420" alt="Vault locked screen"> | <img src="frontend/src/assets/recoverykey.png" width="420" alt="Recovery key setup"> |
 | **Active Sessions** | **Login History** |
 | <img src="frontend/src/assets/activesessions.png" width="420" alt="Active sessions"> | <img src="frontend/src/assets/loginhistory.png" width="420" alt="Login history"> |
 
