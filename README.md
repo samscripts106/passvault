@@ -35,9 +35,6 @@ A full-stack password manager built with React, Node.js, Express, and MongoDB. I
 
 <img width="900" alt="PassVault Application Architecture" src="https://github.com/user-attachments/assets/77b8205f-e1f1-4a6b-a0f4-da5b6db57c36" />
 
-
-Vault encryption and decryption are performed on the client. The backend handles authentication, session management, and storage of encrypted vault data.
-
 ## Encryption Workflow
 
 1. The user provides their master password.
@@ -45,6 +42,37 @@ Vault encryption and decryption are performed on the client. The backend handles
 3. Vault credentials are encrypted on the client using AES-256-GCM.
 4. The encrypted data is sent to the backend and stored in MongoDB.
 5. When retrieving credentials, the client decrypts the data locally.
+
+## Security Architecture
+
+```mermaid
+flowchart TB
+    subgraph Browser["Browser (Web Crypto API)"]
+        MP["Master password + 16-byte salt"] -->|"PBKDF2-SHA-256, 600,000 iterations"| WK["Wrapping key"]
+        RK["Recovery key (32 random bytes)"] -->|"Imported as AES key"| RWK["Recovery wrapping key"]
+        VK["Random vault key (AES-256-GCM)"]
+        WK --> W1["Wrap vault key"]
+        VK --> W1
+        VK --> W2["Wrap vault key"]
+        RWK --> W2
+        VK --> ENC["Encrypt vault entries"]
+    end
+
+    subgraph Server["Server (MongoDB)"]
+        DB1[("Salt + wrapped vault key + IV")]
+        DB2[("Encrypted entries + IV")]
+        DB3[("Recovery-wrapped key + IV")]
+    end
+
+    W1 --> DB1
+    ENC --> DB2
+    W2 --> DB3
+```
+
+1. A random vault key encrypts all vault entries using AES-256-GCM.
+2. A key derived from the master password wraps (encrypts) the vault key.
+3. A recovery key wraps a second copy of the vault key.
+4. On unlock, the browser unwraps the vault key and decrypts entries locally.
 
 ## Project Structure
 
