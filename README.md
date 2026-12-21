@@ -59,7 +59,7 @@ A full-stack password manager built with React, Node.js, Express, and MongoDB. I
 
 PassVault separates authentication from vault encryption. The backend manages user authentication and sessions, while cryptographic operations for vault data are performed in the browser.
 
-<img width="900" alt="PassVault Security Architecture" src="docs/security-architecture.svg" />
+<img width="900" alt="PassVault Security Architecture" src="frontend/src/assets/security-architecture.svg" />
 
 ### Key Management
 
