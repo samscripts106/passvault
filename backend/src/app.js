@@ -9,9 +9,13 @@ const { sessionMiddleware } = require('./config/session');
 const app = express(); //creates an express application
 app.use(helmet()) //sets security related HTTP headers
 app.use(cors({
-    origin: 'http://localhost:5173', // This tells the backend that only allow browser reqs from our React frontend running at this origin
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173', // This tells the backend that only allow browser reqs from our React frontend running at this origin
     credentials: true //allows the backend to support credentialed cross-origin reqs
 }));
+
+if(process.env.NODE_ENV === 'production'){
+    app.set('trust proxy', 1);
+}
 
 app.use(express.json()); // parse incoming JSON (Middleware)
 app.use(sessionMiddleware); //allows your Express server to remember a user across multiple HTTP requests through session cookies
