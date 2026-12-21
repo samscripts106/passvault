@@ -4,6 +4,16 @@ A full-stack password manager built with React, Node.js, Express, and MongoDB. I
 
 **Live Application:** https://passvault-drab.vercel.app
 
+## Preview
+
+| Saved Passwords | Password Generator |
+|:---:|:---:|
+| <img src="frontend/src/assets/savedpwcards.png" width="420" alt="Saved passwords"> | <img src="frontend/src/assets/pwform.png" width="420" alt="Password generator"> |
+| **Vault Lock** | **Recovery Key** |
+| <img src="frontend/src/assets/vaultlocked.png" width="420" alt="Vault locked screen"> | <img src="frontend/src/assets/recoverykey.png" width="420" alt="Recovery key setup"> |
+| **Active Sessions** | **Login History** |
+| <img src="frontend/src/assets/activesessions.png" width="420" alt="Active sessions"> | <img src="frontend/src/assets/loginhistory.png" width="420" alt="Login history"> |
+
 ## Features
 
 - **Authentication:** User registration, login, and logout with session-based authentication.
@@ -49,50 +59,7 @@ A full-stack password manager built with React, Node.js, Express, and MongoDB. I
 
 PassVault separates authentication from vault encryption. The backend manages user authentication and sessions, while cryptographic operations for vault data are performed in the browser.
 
-```mermaid
-flowchart TB
-    subgraph Browser["Browser — Web Crypto API"]
-        MP["Master Password"]
-        SALT["16-byte Salt"]
-        PBKDF["PBKDF2 · SHA-256<br/>600,000 iterations"]
-        WK["Key-Encryption Key"]
-        VK["Random 256-bit Vault Key"]
-
-        MP --> PBKDF
-        SALT --> PBKDF
-        PBKDF --> WK
-        WK --> UW["Unwrap Vault Key"]
-        VK --> UW
-
-        UW --> ENC["AES-256-GCM Encryption / Decryption"]
-        ENC --> DATA["Vault Credentials"]
-        
-        RK["32-byte Recovery Key"] --> RWK["Recovery Wrapping Key"]
-        VK --> RW["Wrap Vault Key for Recovery"]
-        RWK --> RW
-    end
-
-    subgraph Backend["Backend — Express.js"]
-        AUTH["Authentication<br/>Argon2 Password Hashing"]
-        SESSION["Session Management<br/>HTTP-only Cookies"]
-        STORE["Vault Data API"]
-    end
-
-    subgraph Database["MongoDB"]
-        USER[("User and Key Metadata")]
-        VAULT[("Encrypted Vault Entries")]
-        RECOVERY[("Recovery-Wrapped Vault Key")]
-        SESSIONS[("Session Records")]
-    end
-
-    AUTH --> USER
-    SESSION --> SESSIONS
-    DATA --> ENC
-    ENC --> STORE
-    STORE --> VAULT
-    UW --> USER
-    RW --> RECOVERY
-```
+<img width="900" alt="PassVault Security Architecture" src="docs/security-architecture.svg" />
 
 ### Key Management
 
