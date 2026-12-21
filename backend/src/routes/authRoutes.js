@@ -26,7 +26,10 @@ router.post('/login', authLimiter, login); //conects the /login endpoint to logi
 router.post('/logout', logout); //connects the /logout endpoint to logout function
 router.get('/me', requireAuth, getCurrentUser);
 
-router.post('/recovery/request', recoveryRequestLimiter, requestRecoveryOTP);
+router.post('/recovery/request', (req, res, next) => {
+    console.log('Recovery request route reached');
+    next();
+}, recoveryRequestLimiter, requestRecoveryOTP);
 router.post('/recovery/verify', recoveryVerifyLimiter, verifyRecoveryOTP);
 router.post('/recovery/reset', resetMasterPassword);
 router.post('/recovery/destroy', recoveryVerifyLimiter, destroyVault);
