@@ -8,7 +8,7 @@ import Login from './pages/Login'
 import ForgotPassword from './pages/ForgotPassword'
 import Settings from './pages/Settings'
 import Profile from './pages/Profile'
-
+import VaultUnlock from './components/VaultUnlock';
 import { useEffect, useState } from 'react'
 import apiRequest from './api'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -56,6 +56,7 @@ function App() {
         }
     };
 
+    // Initial authentication check
     useEffect(() => {
         const checkSession = async () => {
             try {
@@ -70,6 +71,71 @@ function App() {
 
         checkSession();
     }, []);
+    
+    // Automatic vault lock after inactivity
+    useEffect(() => {
+        if (!user || !vaultKey) return;
+
+        let timer;
+
+        const lockVault = () => {
+            setVaultKey(null);
+        };
+
+        const resetTimer = () => {
+            clearTimeout(timer);
+
+            if (autoLockTimeout === 'immediately') return;
+
+            timer = setTimeout(
+                lockVault,
+                Number(autoLockTimeout) * 60 * 1000
+            );
+        };
+
+        const handleVisibilityChange = () => {
+            if (
+                autoLockTimeout === 'immediately' &&
+                document.hidden
+            ) {
+                lockVault();
+            }
+        };
+
+        const events = [
+            'mousemove',
+            'mousedown',
+            'click',
+            'scroll',
+            'keydown',
+            'touchstart'
+        ];
+
+        events.forEach(event => {
+            window.addEventListener(event, resetTimer);
+        });
+
+        document.addEventListener(
+            'visibilitychange',
+            handleVisibilityChange
+        );
+
+        resetTimer();
+
+        return () => {
+            clearTimeout(timer);
+
+            events.forEach(event => {
+                window.removeEventListener(event, resetTimer);
+            });
+
+            document.removeEventListener(
+                'visibilitychange',
+                handleVisibilityChange
+            );
+        };
+    }, [user, vaultKey, autoLockTimeout]);
+
 
     // Save automatic logout preference
     useEffect(() => {
@@ -127,87 +193,6 @@ function App() {
         };
     }, [user]);
 
-    // Automatic logout after inactivity
-    useEffect(() => {
-        if (!user) return;
-
-        let timer;
-        let loggingOut = false;
-
-        const logoutForInactivity = async () => {
-            if (loggingOut) return;
-
-            loggingOut = true;
-
-            try {
-                await apiRequest('/auth/logout', {
-                    method: 'POST'
-                });
-            } catch (error) {
-                console.error(
-                    'Automatic logout failed:',
-                    error.message
-                );
-            } finally {
-                setUser(null);
-                setVaultKey(null);
-            }
-        };
-
-        const resetTimer = () => {
-            clearTimeout(timer);
-
-            if (autoLockTimeout === 'immediately') return;
-
-            timer = setTimeout(
-                logoutForInactivity,
-                Number(autoLockTimeout) * 60 * 1000
-            );
-        };
-
-        const handleVisibilityChange = () => {
-            if (
-                autoLockTimeout === 'immediately' &&
-                document.hidden
-            ) {
-                logoutForInactivity();
-            }
-        };
-
-        const events = [
-            'mousemove',
-            'mousedown',
-            'click',
-            'scroll',
-            'keydown',
-            'touchstart'
-        ];
-
-        events.forEach(event => {
-            window.addEventListener(event, resetTimer);
-        });
-
-        document.addEventListener(
-            'visibilitychange',
-            handleVisibilityChange
-        );
-
-        resetTimer();
-
-        return () => {
-            clearTimeout(timer);
-
-            events.forEach(event => {
-                window.removeEventListener(event, resetTimer);
-            });
-
-            document.removeEventListener(
-                'visibilitychange',
-                handleVisibilityChange
-            );
-        };
-    }, [user, autoLockTimeout]);
-
     return (
         <BrowserRouter>
             <Routes>
@@ -221,10 +206,17 @@ function App() {
                     path="/vault"
                     element={
                         <ProtectedRoute user={user} loading={loading}>
-                            <>
-                                <Navbar />
-                                <Manager vaultKey={vaultKey} />
-                            </>
+                            {vaultKey ? (
+                                <>
+                                    <Navbar />
+                                    <Manager vaultKey={vaultKey} />
+                                </>
+                            ) : (
+                                <VaultUnlock
+                                    user={user}
+                                    onUnlock={setVaultKey}
+                                />
+                            )}
                         </ProtectedRoute>
                     }
                 />
