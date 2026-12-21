@@ -19,8 +19,11 @@ const RecoveryRoute = ({ loading }) => {
 
     if (loading) return null;
 
-    if (!location.state?.fromSettings) {
-        return <Navigate to="/vault" replace />;
+    const validNavigation =
+        location.state?.fromLogin || location.state?.fromSettings;
+
+    if (!validNavigation) {
+        return <Navigate to="/login" replace />;
     }
 
     return <ForgotPassword />;

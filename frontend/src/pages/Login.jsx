@@ -122,7 +122,9 @@ const Login = ({ onLogin }) => {
 
                     <button
                         type="button"
-                        onClick={() => navigate('/forgot-password')}
+                        onClick={() => navigate('/forgot-password', {
+                            state: { fromLogin: true }
+                        })}
                         className="text-sm text-violet-400 hover:text-violet-300 transition"
                     >
                         Forgot password?

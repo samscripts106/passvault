@@ -37,7 +37,7 @@ const ForgotPassword = () => {
         return () => clearInterval(timer);
     }, [resendSeconds])
 
-    const API_URL = 'http://localhost:5001/api/auth';
+    const API_URL = '/api/auth';
 
     const handleEmailSubmit = async (e) => {
         e.preventDefault();
