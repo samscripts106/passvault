@@ -14,6 +14,8 @@ A full-stack password manager built with React, Node.js, Express, and MongoDB. I
 - **Account Recovery:** OTP-based verification and master password reset.
 - **Session Management:** HTTP-only cookies with MongoDB-backed session storage.
 - **Protected Routes:** Restricts access to authenticated application routes.
+- **Active Session Management:** View active sessions and remotely revoke individual sessions.
+- **Login History:** View previous login activity and associated session information.
 
 ## Tech Stack
 
