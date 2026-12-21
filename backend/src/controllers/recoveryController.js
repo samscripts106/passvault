@@ -30,7 +30,11 @@ const requestRecoveryOTP = async (req, res) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
+        console.log('Recovery: starting user lookup');
+
         const user = await User.findOne({ email: normalizedEmail });
+
+        console.log('Recovery: user lookup completed');
 
         const existingRecovery = await Recovery.findOne({
             email: normalizedEmail
