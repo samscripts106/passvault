@@ -20,6 +20,9 @@ const transporter = nodemailer.createTransport({
 const sendOTPEmail = async (email, otp) => {
     console.log('SMTP: attempting to send email');
 
+    console.log('SMTP host:', process.env.SMTP_HOST);
+    console.log('SMTP port:', process.env.SMTP_PORT);
+
     try {
         const info = await transporter.sendMail({
             from: `"${process.env.EMAIL_FROM_NAME}" <${process.env.EMAIL_FROM}>`,
