@@ -1,0 +1,85 @@
+
+/* Authentication loading animation */
+
+@keyframes securityFloat {
+    0%, 100% {
+        transform: translateY(0px) rotate(-2deg);
+    }
+    50% {
+        transform: translateY(-9px) rotate(2deg);
+    }
+}
+
+.security-float {
+    animation: securityFloat 3s ease-in-out infinite;
+}
+
+@keyframes securitySpark {
+    0%, 100% {
+        opacity: 0.25;
+        transform: scale(0.7);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.2);
+    }
+}
+
+.security-spark {
+    position: absolute;
+    color: #c4b5fd;
+    font-size: 20px;
+    animation: securitySpark 2s ease-in-out infinite;
+}
+
+.security-spark-one {
+    top: 2px;
+    right: 0;
+}
+
+.security-spark-two {
+    bottom: 8px;
+    left: 0;
+    animation-delay: 0.7s;
+}
+
+.security-spark-three {
+    top: 35px;
+    left: -12px;
+    animation-delay: 1.2s;
+}
+
+@keyframes loadingDot {
+    0%, 60%, 100% {
+        opacity: 0.3;
+        transform: translateY(0);
+    }
+    30% {
+        opacity: 1;
+        transform: translateY(-5px);
+    }
+}
+
+.loading-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #a78bfa;
+    animation: loadingDot 1.2s ease-in-out infinite;
+}
+
+.loading-dot:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.loading-dot:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .security-float,
+    .security-spark,
+    .loading-dot {
+        animation: none;
+    }
+}
