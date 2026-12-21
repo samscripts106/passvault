@@ -1,4 +1,8 @@
-# PassVault
+<p align="center">
+  <img src="frontend/public/passvault-fox.svg" width="80" alt="PassVault logo" />
+</p>
+
+<h1 align="center">PassVault</h1>
 
 A full-stack password manager built with React, Node.js, Express, and MongoDB. It uses client-side encryption to protect stored credentials.
 
