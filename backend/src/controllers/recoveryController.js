@@ -62,7 +62,7 @@ const requestRecoveryOTP = async (req, res) => {
                     recoveryTokenExpiresAt: null,
                     lastOtpSentAt: new Date()
                 },
-                { upsert: true, new: true, setDefaultsOnInsert: true }
+                { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
             );
 
             await sendOTPEmail(normalizedEmail, otp);
