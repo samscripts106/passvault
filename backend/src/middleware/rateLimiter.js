@@ -13,7 +13,7 @@ const authLimiter = rateLimit({
 // OTP reqs: 3 reqs per 15 mins per IP
 const recoveryRequestLimiter = rateLimit({
     windowMs: 15*60*1000,
-    limit: 3,
+    limit: 10,
     message: {
         message: 'Too many OTP requests. Please try again later.'
     },
