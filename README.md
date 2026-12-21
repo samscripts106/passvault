@@ -4,11 +4,14 @@
 
 <h1 align="center">PassVault</h1>
 
-<h1 align="center">PassVault</h1>
+<p align="center">
+  A full-stack password manager built with React, Node.js, Express, and MongoDB.<br />
+  It uses client-side encryption to protect stored credentials.
+</p>
 
-A full-stack password manager built with React, Node.js, Express, and MongoDB. It uses client-side encryption to protect stored credentials.
-
-**Live Application:** https://passvault-drab.vercel.app
+<p align="center">
+  <strong>Live Application:</strong> <a href="https://passvault-drab.vercel.app">passvault-drab.vercel.app</a>
+</p>
 
 ## Preview
 
